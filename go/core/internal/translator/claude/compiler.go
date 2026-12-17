@@ -208,11 +208,20 @@ func (c *Compiler) provider(ctx context.Context, resolved *translator.ResolvedMo
 				return nil, nil, translator.NewValidationError("Claude does not support Anthropic provider options beyond baseUrl yet")
 			}
 		}
+		credentialEnvName := claudeconfig.AnthropicAPIKeyEnvName
+		if baseURL != "" {
+			// Claude Code sends Authorization: Bearer placeholders from
+			// ANTHROPIC_AUTH_TOKEN for Anthropic-compatible gateways; the
+			// default endpoint keeps x-api-key via ANTHROPIC_API_KEY.
+			credentialEnvName = claudeconfig.AnthropicAuthTokenEnvName
+		}
 		if model.Spec.ActorJWT == nil {
 			if err := c.requireSecretKey(ctx, model, model.Spec.APIKeySecret, model.Spec.APIKeySecretKey, false); err != nil {
 				return nil, nil, err
 			}
-			credential = secretEnvironment(claudeconfig.AnthropicAPIKeyEnvName, model.Spec.APIKeySecret, model.Spec.APIKeySecretKey)
+			credential = secretEnvironment(credentialEnvName, model.Spec.APIKeySecret, model.Spec.APIKeySecretKey)
+		} else {
+			credential.Name = credentialEnvName
 		}
 		environment := []corev1.EnvVar{credential}
 		egress := []string{"https://api.anthropic.com:443"}

@@ -14,6 +14,7 @@ import (
 func TestOwnsEnvironment(t *testing.T) {
 	for _, name := range []string{
 		AnthropicAPIKeyEnvName,
+		AnthropicAuthTokenEnvName,
 		ClaudeConfigDirEnvName,
 		AdditionalInstructionsEnvName,
 		MaxRetriesEnvName,

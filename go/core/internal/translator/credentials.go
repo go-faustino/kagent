@@ -15,6 +15,7 @@ import (
 	"github.com/kagent-dev/kagent/go/core/internal/egress"
 	"github.com/kagent-dev/kagent/go/core/pkg/egresspolicy"
 	"github.com/kagent-dev/kagent/go/core/pkg/env"
+	claudeconfig "github.com/kagent-dev/kagent/go/harness/claude/config"
 )
 
 // CredentialPlaceholder satisfies SDKs that require a configured API key.
@@ -211,6 +212,9 @@ func CompileCredentials(input *HarnessInput, extraModels []*ResolvedModelConfig,
 			return nil, nil, nil, err
 		}
 		boundModels[name+"\x00"+model.Spec.APIKeySecret+"\x00"+key] = true
+		if model.Spec.Provider == v1alpha3.ModelProviderAnthropic && model.Spec.Anthropic != nil && model.Spec.Anthropic.BaseURL != "" {
+			boundModels[claudeconfig.AnthropicAuthTokenEnvName+"\x00"+model.Spec.APIKeySecret+"\x00"+key] = true
+		}
 	}
 	for _, resolved := range models {
 		spec := resolved.Config.Spec

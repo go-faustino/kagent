@@ -50,6 +50,23 @@ func TestCompileCredentialDestinations(t *testing.T) {
 	}
 }
 
+func TestCompileCredentialsAnthropicGatewayAuthTokenEnvironment(t *testing.T) {
+	spec := v1alpha3.ModelConfigSpec{
+		Provider: v1alpha3.ModelProviderAnthropic, APIKeySecret: "auth", APIKeySecretKey: "token",
+		Anthropic: &v1alpha3.AnthropicConfig{BaseURL: "https://gateway.example.com"},
+	}
+	input := credentialInput(spec)
+	environment := []corev1.EnvVar{credentialEnv("ANTHROPIC_AUTH_TOKEN", "auth", "token")}
+	got, bindings, _, err := CompileCredentials(input, nil, environment)
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	require.Equal(t, CredentialPlaceholder, got[0].Value)
+	require.Nil(t, got[0].ValueFrom)
+	require.Len(t, bindings, 1)
+	require.Equal(t, "authorization", bindings[0].Header)
+	require.Equal(t, "Bearer ", bindings[0].Prefix)
+}
+
 func TestCompileCredentialsRejectsConflictingSharedModels(t *testing.T) {
 	spec := v1alpha3.ModelConfigSpec{Provider: v1alpha3.ModelProviderOpenAI, APIKeySecret: "root", APIKeySecretKey: "token"}
 	input := credentialInput(spec)

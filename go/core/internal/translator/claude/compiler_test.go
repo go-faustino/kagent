@@ -34,6 +34,7 @@ func TestCompileProviderCredentials(t *testing.T) {
 		model      v1alpha3.ModelConfigSpec
 		secretData map[string][]byte
 		wantEnv    map[string]string
+		forbidEnv  []string
 		wantEgress []string
 		wantHeader string
 		wantPrefix string
@@ -43,6 +44,13 @@ func TestCompileProviderCredentials(t *testing.T) {
 			name: "Actor JWT Anthropic", model: v1alpha3.ModelConfigSpec{Provider: v1alpha3.ModelProviderAnthropic, Model: "claude", ActorJWT: &v1alpha3.ActorJWT{Audiences: []string{"model"}}},
 			wantEnv: map[string]string{claudeconfig.AnthropicAPIKeyEnvName: translator.CredentialPlaceholder}, wantEgress: []string{"http://kagent-controller.kagent:8083", "https://api.anthropic.com:443"},
 			wantHeader: "x-api-key",
+		},
+		{
+			name: "Actor JWT Anthropic gateway", model: v1alpha3.ModelConfigSpec{Provider: v1alpha3.ModelProviderAnthropic, Model: "claude", ActorJWT: &v1alpha3.ActorJWT{Audiences: []string{"model"}}, Anthropic: &v1alpha3.AnthropicConfig{BaseURL: "https://gateway.example.com"}},
+			wantEnv:    map[string]string{claudeconfig.AnthropicAuthTokenEnvName: translator.CredentialPlaceholder, claudeconfig.AnthropicBaseURLEnvName: "https://gateway.example.com"},
+			forbidEnv:  []string{claudeconfig.AnthropicAPIKeyEnvName},
+			wantEgress: []string{"http://kagent-controller.kagent:8083", "https://gateway.example.com:443"},
+			wantHeader: "authorization", wantPrefix: "Bearer ",
 		},
 		{
 			name: "Actor JWT Bedrock", model: v1alpha3.ModelConfigSpec{Provider: v1alpha3.ModelProviderBedrock, Model: "claude", ActorJWT: &v1alpha3.ActorJWT{Audiences: []string{"model"}}, Bedrock: &v1alpha3.BedrockConfig{Region: "us-east-1"}},
@@ -64,8 +72,9 @@ func TestCompileProviderCredentials(t *testing.T) {
 				// cacheTTL is defaulted to "5m" by the CRD whenever the anthropic block is set.
 				Anthropic: &v1alpha3.AnthropicConfig{BaseURL: "http://host.docker.internal:8090/anthropic", CacheTTL: "5m"}},
 			secretData: map[string][]byte{"api-key": []byte(credentialValue)},
-			wantEnv: map[string]string{claudeconfig.AnthropicAPIKeyEnvName: translator.CredentialPlaceholder,
+			wantEnv: map[string]string{claudeconfig.AnthropicAuthTokenEnvName: translator.CredentialPlaceholder,
 				claudeconfig.AnthropicBaseURLEnvName: "http://host.docker.internal:8090/anthropic"},
+			forbidEnv:  []string{claudeconfig.AnthropicAPIKeyEnvName},
 			wantEgress: []string{"http://host.docker.internal:8090", "http://kagent-controller.kagent:8083"},
 			wantHeader: "authorization", wantPrefix: "Bearer ",
 		},
@@ -125,6 +134,11 @@ func TestCompileProviderCredentials(t *testing.T) {
 			for name, value := range tt.wantEnv {
 				if gotEnvironment[name] != value {
 					t.Errorf("environment[%s] = %q, want %q", name, gotEnvironment[name], value)
+				}
+			}
+			for _, name := range tt.forbidEnv {
+				if value, ok := gotEnvironment[name]; ok {
+					t.Errorf("environment[%s] = %q, want absent", name, value)
 				}
 			}
 			if gotEnvironment[claudeconfig.SandboxEnvName] != "1" {
