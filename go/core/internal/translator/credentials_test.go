@@ -20,6 +20,7 @@ func TestCompileCredentialDestinations(t *testing.T) {
 		{"OpenAI", v1alpha3.ModelConfigSpec{Provider: v1alpha3.ModelProviderOpenAI}, "OPENAI_API_KEY", "api.openai.com", "authorization", "Bearer "},
 		{"OpenAI override", v1alpha3.ModelConfigSpec{Provider: v1alpha3.ModelProviderOpenAI, OpenAI: &v1alpha3.OpenAIConfig{BaseURL: "https://models.example.com/v1"}}, "OPENAI_API_KEY", "models.example.com", "authorization", "Bearer "},
 		{"Anthropic", v1alpha3.ModelConfigSpec{Provider: v1alpha3.ModelProviderAnthropic}, "ANTHROPIC_API_KEY", "api.anthropic.com", "x-api-key", ""},
+		{"Anthropic gateway", v1alpha3.ModelConfigSpec{Provider: v1alpha3.ModelProviderAnthropic, Anthropic: &v1alpha3.AnthropicConfig{BaseURL: "https://gateway.example.com/anthropic"}}, "ANTHROPIC_API_KEY", "gateway.example.com", "authorization", "Bearer "},
 		{"Azure", v1alpha3.ModelConfigSpec{Provider: v1alpha3.ModelProviderAzureOpenAI, AzureOpenAI: &v1alpha3.AzureOpenAIConfig{Endpoint: "https://team.openai.azure.com"}}, "AZURE_OPENAI_API_KEY", "team.openai.azure.com", "api-key", ""},
 		{"Gemini", v1alpha3.ModelConfigSpec{Provider: v1alpha3.ModelProviderGemini}, "GOOGLE_API_KEY", "generativelanguage.googleapis.com", "x-goog-api-key", ""},
 		{"Foundry OpenAI", v1alpha3.ModelConfigSpec{Provider: v1alpha3.ModelProviderFoundry, Foundry: &v1alpha3.FoundryConfig{Endpoint: "https://team.services.ai.azure.com"}}, "FOUNDRY_API_KEY", "team.services.ai.azure.com", "api-key", ""},
@@ -286,9 +287,9 @@ func TestCompileCredentialsTokenPassthroughTargets(t *testing.T) {
 		{
 			name: "explicit header on another client", spec: v1alpha3.ModelConfigSpec{Provider: v1alpha3.ModelProviderAnthropic, TokenPassthrough: new(true), Anthropic: &v1alpha3.AnthropicConfig{BaseURL: "https://same.example.com"}},
 			tools: []ResolvedMCPTool{{Server: &v1alpha3.RemoteMCPServer{ObjectMeta: metav1.ObjectMeta{Name: "user", Namespace: "team"}, Spec: v1alpha3.RemoteMCPServerSpec{
-				URL: "https://SAME.example.com.:0443/mcp", TokenPassthrough: new(true), HeadersFrom: []v1alpha3.ValueRef{{Name: "X-API-Key", Value: "static"}},
+				URL: "https://SAME.example.com.:0443/mcp", TokenPassthrough: new(true), HeadersFrom: []v1alpha3.ValueRef{{Name: "Authorization", Value: "static"}},
 			}}}},
-			wantErr: "explicit \"x-api-key\" header",
+			wantErr: "explicit \"authorization\" header",
 		},
 		{
 			name: "keyless Ollama stays local beside cloud MCP", spec: v1alpha3.ModelConfigSpec{Provider: v1alpha3.ModelProviderOllama, Model: "minimax-m3:cloud", Ollama: &v1alpha3.OllamaConfig{}},

@@ -35,11 +35,14 @@ func TestCompileProviderCredentials(t *testing.T) {
 		secretData map[string][]byte
 		wantEnv    map[string]string
 		wantEgress []string
+		wantHeader string
+		wantPrefix string
 		wantErr    string
 	}{
 		{
 			name: "Actor JWT Anthropic", model: v1alpha3.ModelConfigSpec{Provider: v1alpha3.ModelProviderAnthropic, Model: "claude", ActorJWT: &v1alpha3.ActorJWT{Audiences: []string{"model"}}},
 			wantEnv: map[string]string{claudeconfig.AnthropicAPIKeyEnvName: translator.CredentialPlaceholder}, wantEgress: []string{"http://kagent-controller.kagent:8083", "https://api.anthropic.com:443"},
+			wantHeader: "x-api-key",
 		},
 		{
 			name: "Actor JWT Bedrock", model: v1alpha3.ModelConfigSpec{Provider: v1alpha3.ModelProviderBedrock, Model: "claude", ActorJWT: &v1alpha3.ActorJWT{Audiences: []string{"model"}}, Bedrock: &v1alpha3.BedrockConfig{Region: "us-east-1"}},
@@ -52,6 +55,7 @@ func TestCompileProviderCredentials(t *testing.T) {
 			secretData: map[string][]byte{"api-key": []byte(credentialValue)},
 			wantEnv:    map[string]string{claudeconfig.AnthropicAPIKeyEnvName: translator.CredentialPlaceholder},
 			wantEgress: []string{"http://kagent-controller.kagent:8083", "https://api.anthropic.com:443"},
+			wantHeader: "x-api-key",
 		},
 		{
 			name: "Anthropic gateway",
@@ -63,6 +67,7 @@ func TestCompileProviderCredentials(t *testing.T) {
 			wantEnv: map[string]string{claudeconfig.AnthropicAPIKeyEnvName: translator.CredentialPlaceholder,
 				claudeconfig.AnthropicBaseURLEnvName: "http://host.docker.internal:8090/anthropic"},
 			wantEgress: []string{"http://host.docker.internal:8090", "http://kagent-controller.kagent:8083"},
+			wantHeader: "authorization", wantPrefix: "Bearer ",
 		},
 		{
 			name: "Bedrock IAM",
@@ -78,6 +83,7 @@ func TestCompileProviderCredentials(t *testing.T) {
 			secretData: map[string][]byte{claudeconfig.AWSBedrockTokenEnvName: []byte(credentialValue)},
 			wantEnv:    map[string]string{claudeconfig.UseBedrockEnvName: "1", claudeconfig.AWSRegionEnvName: "us-west-2", claudeconfig.AWSBedrockTokenEnvName: translator.CredentialPlaceholder},
 			wantEgress: []string{"http://kagent-controller.kagent:8083", "https://bedrock-runtime.us-west-2.amazonaws.com:443"},
+			wantHeader: "authorization", wantPrefix: "Bearer ",
 		},
 		{
 			name: "Anthropic Vertex AI",
@@ -126,6 +132,12 @@ func TestCompileProviderCredentials(t *testing.T) {
 			}
 			if !reflect.DeepEqual(revision.EgressDestinations, tt.wantEgress) {
 				t.Errorf("egress = %v", revision.EgressDestinations)
+			}
+			if len(revision.Credentials) != 1 {
+				t.Fatalf("credentials = %#v", revision.Credentials)
+			}
+			if binding := revision.Credentials[0]; binding.Header != tt.wantHeader || binding.Prefix != tt.wantPrefix {
+				t.Errorf("credential binding = %#v, want header %q prefix %q", binding, tt.wantHeader, tt.wantPrefix)
 			}
 			if bytes.Contains(revision.ConfigJSON, []byte(credentialValue)) || bytes.Contains(revision.Provenance, []byte(credentialValue)) {
 				t.Fatal("compiled config or provenance contains credential material")

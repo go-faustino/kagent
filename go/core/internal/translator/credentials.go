@@ -263,7 +263,8 @@ func modelCredentialTarget(resolved *ResolvedModelConfig) (name, endpoint, heade
 	case v1alpha3.ModelProviderAnthropic:
 		name, endpoint, header = env.AnthropicAPIKey.Name(), "https://api.anthropic.com", "x-api-key"
 		if spec.Anthropic != nil && spec.Anthropic.BaseURL != "" {
-			endpoint = spec.Anthropic.BaseURL
+			// Third-party Anthropic-compatible gateways authenticate with Bearer tokens.
+			endpoint, header, prefix = spec.Anthropic.BaseURL, "authorization", "Bearer "
 		}
 	case v1alpha3.ModelProviderAzureOpenAI:
 		name, header = env.AzureOpenAIAPIKey.Name(), "api-key"
